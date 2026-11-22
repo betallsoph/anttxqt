@@ -138,6 +138,7 @@ function Entry({
     total,
     onMove,
     onRemove,
+    actions,
     children,
 }: {
     title: string;
@@ -145,17 +146,19 @@ function Entry({
     total: number;
     onMove: (from: number, to: number) => void;
     onRemove: () => void;
+    actions?: ReactNode;
     children: ReactNode;
 }) {
     return (
         <div className={entryClass}>
-            <div className="flex items-start gap-3">
+            <div className={`flex items-start gap-3 ${actions ? "sticky top-0 z-10 bg-white py-2" : ""}`}>
                 <div className="shrink-0">
                     <MoveButtons index={index} total={total} onMove={onMove} />
                 </div>
                 <h3 className="min-w-0 flex-1 break-words pt-0.5 text-lg font-bold text-zinc-800">
                     {title}
                 </h3>
+                {actions}
                 <Button
                     type="button"
                     variant="ghost"
@@ -234,6 +237,7 @@ function ExploreItemCard({
     onUpdate,
     onMove,
     onRemove,
+    save,
 }: {
     item: ExploreItem;
     index: number;
@@ -242,6 +246,7 @@ function ExploreItemCard({
     onUpdate: (updates: Partial<ExploreItem>) => void;
     onMove: (from: number, to: number) => void;
     onRemove: () => void;
+    save?: { saving: boolean; message: string; onSave: () => void };
 }) {
     const [lang, setLang] = useState<"en" | "vi">("en");
     const heading =
@@ -250,7 +255,18 @@ function ExploreItemCard({
             : blockTitle(item.title, item.titleVi);
 
     return (
-        <Entry title={heading} index={index} total={total} onMove={onMove} onRemove={onRemove}>
+        <Entry
+            title={heading}
+            index={index}
+            total={total}
+            onMove={onMove}
+            onRemove={onRemove}
+            actions={
+                save ? (
+                    <SaveButton saving={save.saving} message={save.message} onSave={save.onSave} />
+                ) : undefined
+            }
+        >
             <div>
                 <div className={labelClass}>Image (optional)</div>
                 <ImageUpload
@@ -362,11 +378,19 @@ function ExploreItemListEditor({
     onChange,
     folder,
     itemLabel,
+    saveKey,
+    saving,
+    message,
+    onSave,
 }: {
     items: ExploreItem[];
     onChange: (items: ExploreItem[]) => void;
     folder: string;
     itemLabel: string;
+    saveKey: string;
+    saving: string | null;
+    message: Record<string, string>;
+    onSave: (key: string) => void;
 }) {
     const updateItem = (index: number, updates: Partial<ExploreItem>) => {
         const next = [...items];
@@ -388,6 +412,11 @@ function ExploreItemListEditor({
                             onUpdate={(updates) => updateItem(index, updates)}
                             onMove={(from, to) => onChange(swap(items, from, to))}
                             onRemove={() => onChange(items.filter((_, i) => i !== index))}
+                            save={{
+                                saving: saving === `${saveKey}-${index}`,
+                                message: message[`${saveKey}-${index}`] || "",
+                                onSave: () => onSave(`${saveKey}-${index}`),
+                            }}
                         />
                     ))}
                 </div>
@@ -413,6 +442,7 @@ function ExploreStoryCard({
     onUpdate,
     onMove,
     onRemove,
+    save,
 }: {
     item: ExploreStory;
     index: number;
@@ -421,6 +451,7 @@ function ExploreStoryCard({
     onUpdate: (next: ExploreStory) => void;
     onMove: (from: number, to: number) => void;
     onRemove: () => void;
+    save?: { saving: boolean; message: string; onSave: () => void };
 }) {
     const [lang, setLang] = useState<"en" | "vi">("en");
     const heading =
@@ -429,7 +460,18 @@ function ExploreStoryCard({
             : blockTitle(item.title, item.titleVi);
 
     return (
-        <Entry title={heading} index={index} total={total} onMove={onMove} onRemove={onRemove}>
+        <Entry
+            title={heading}
+            index={index}
+            total={total}
+            onMove={onMove}
+            onRemove={onRemove}
+            actions={
+                save ? (
+                    <SaveButton saving={save.saving} message={save.message} onSave={save.onSave} />
+                ) : undefined
+            }
+        >
             <div className="flex items-center justify-between gap-4">
                 <LanguageSwitch value={lang} onChange={setLang} />
                 <LanguageVisibility
@@ -529,10 +571,18 @@ function StoryListEditor({
     items,
     onChange,
     summary = false,
+    saveKey,
+    saving,
+    message,
+    onSave,
 }: {
     items: ExploreStory[];
     onChange: (items: ExploreStory[]) => void;
     summary?: boolean;
+    saveKey: string;
+    saving: string | null;
+    message: Record<string, string>;
+    onSave: (key: string) => void;
 }) {
     const update = (index: number, next: ExploreStory) => {
         const copy = [...items];
@@ -554,6 +604,11 @@ function StoryListEditor({
                             onUpdate={(next) => update(index, next)}
                             onMove={(from, to) => onChange(swap(items, from, to))}
                             onRemove={() => onChange(items.filter((_, i) => i !== index))}
+                            save={{
+                                saving: saving === `${saveKey}-${index}`,
+                                message: message[`${saveKey}-${index}`] || "",
+                                onSave: () => onSave(`${saveKey}-${index}`),
+                            }}
                         />
                     ))}
                 </div>
@@ -898,11 +953,10 @@ export function AdminExplorePage() {
                 <StoryListEditor
                     items={data.stories || []}
                     onChange={(items) => setData({ ...data, stories: items })}
-                />
-                <SaveButton
-                    saving={saving === "stories"}
-                    message={message.stories || ""}
-                    onSave={() => handleSave("stories")}
+                    saveKey="stories"
+                    saving={saving}
+                    message={message}
+                    onSave={handleSave}
                 />
             </EditorSection>
 
@@ -919,16 +973,20 @@ export function AdminExplorePage() {
                         rows={6}
                     />
                 </Field>
+                <SaveButton
+                    saving={saving === "beyondCode"}
+                    message={message.beyondCode || ""}
+                    onSave={() => handleSave("beyondCode")}
+                />
                 <ExploreItemListEditor
                     items={data.beyondCode || []}
                     onChange={(items) => setData({ ...data, beyondCode: items })}
                     folder="beyond-code"
                     itemLabel="Item"
-                />
-                <SaveButton
-                    saving={saving === "beyondCode"}
-                    message={message.beyondCode || ""}
-                    onSave={() => handleSave("beyondCode")}
+                    saveKey="beyondCode"
+                    saving={saving}
+                    message={message}
+                    onSave={handleSave}
                 />
             </EditorSection>
 
@@ -945,15 +1003,19 @@ export function AdminExplorePage() {
                         rows={6}
                     />
                 </Field>
-                <StoryListEditor
-                    items={data.personalStories || []}
-                    onChange={(items) => setData({ ...data, personalStories: items })}
-                    summary
-                />
                 <SaveButton
                     saving={saving === "personalStories"}
                     message={message.personalStories || ""}
                     onSave={() => handleSave("personalStories")}
+                />
+                <StoryListEditor
+                    items={data.personalStories || []}
+                    onChange={(items) => setData({ ...data, personalStories: items })}
+                    summary
+                    saveKey="personalStories"
+                    saving={saving}
+                    message={message}
+                    onSave={handleSave}
                 />
             </EditorSection>
 
@@ -1323,6 +1385,11 @@ export function AdminExplorePage() {
                                 placeholder="2-3 câu giới thiệu cho người đọc kỹ..."
                             />
                         </Field>
+                        <SaveButton
+                            saving={saving === "readingClosely"}
+                            message={message.readingClosely || ""}
+                            onSave={() => handleSave("readingClosely")}
+                        />
                     </div>
                     <div className="space-y-5 py-8">
                         <h3 className="text-xl font-bold text-zinc-800">Impact / People</h3>
@@ -1331,6 +1398,10 @@ export function AdminExplorePage() {
                             onChange={(items) => setData({ ...data, impactPeople: items })}
                             folder="impact-people"
                             itemLabel="Story"
+                            saveKey="impactPeople"
+                            saving={saving}
+                            message={message}
+                            onSave={handleSave}
                         />
                     </div>
                     <div className="space-y-5 py-8">
@@ -1340,6 +1411,10 @@ export function AdminExplorePage() {
                             onChange={(items) => setData({ ...data, lessonsFailed: items })}
                             folder="lessons-failed"
                             itemLabel="Lesson"
+                            saveKey="lessonsFailed"
+                            saving={saving}
+                            message={message}
+                            onSave={handleSave}
                         />
                     </div>
                     <div className="space-y-5 pt-8">
@@ -1349,14 +1424,13 @@ export function AdminExplorePage() {
                             onChange={(items) => setData({ ...data, offTheRecord: items })}
                             folder="off-the-record"
                             itemLabel="Note"
+                            saveKey="offTheRecord"
+                            saving={saving}
+                            message={message}
+                            onSave={handleSave}
                         />
                     </div>
                 </div>
-                <SaveButton
-                    saving={saving === "readingClosely"}
-                    message={message.readingClosely || ""}
-                    onSave={() => handleSave("readingClosely")}
-                />
             </EditorSection>
         </div>
     );
