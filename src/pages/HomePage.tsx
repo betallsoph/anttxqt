@@ -1,8 +1,53 @@
+import { useState } from "react";
 import { motion } from "motion/react";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { ErrorScreen } from "@/components/ui/ErrorScreen";
-import { useHomepageData } from "@/hooks/useHomepageData";
+import { useHomepageData, type HomepageData } from "@/hooks/useHomepageData";
 import { parseBoldText } from "@/lib/utils";
+
+const emailReveal =
+    "tranthienann228@gmail.com · antt@roomieverselabs.com";
+
+function isEmailLink(link: HomepageData["links"][number]) {
+    return (
+        link.url.startsWith("mailto:") ||
+        link.label.trim().toLowerCase() === "email"
+    );
+}
+
+function HomeLink({ link }: { link: HomepageData["links"][number] }) {
+    const [shown, setShown] = useState(false);
+
+    if (isEmailLink(link)) {
+        if (shown) {
+            return (
+                <span className="text-blue-500 font-medium">
+                    {link.detail?.trim() || emailReveal}
+                </span>
+            );
+        }
+        return (
+            <button
+                type="button"
+                onClick={() => setShown(true)}
+                className="cursor-pointer bg-transparent p-0 text-left font-[inherit] text-blue-500 font-medium hover:underline"
+            >
+                {link.label}
+            </button>
+        );
+    }
+
+    return (
+        <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-500 font-medium hover:underline"
+        >
+            {link.label}
+        </a>
+    );
+}
 
 export function HomePage() {
     const { data, loading, error, missing, retry } = useHomepageData();
@@ -168,22 +213,7 @@ export function HomePage() {
                 <ul className="space-y-2">
                     {data.links.map((link, index) => (
                         <li key={index}>
-                            <a
-                                href={link.url}
-                                target={
-                                    link.url.startsWith("mailto:")
-                                        ? undefined
-                                        : "_blank"
-                                }
-                                rel={
-                                    link.url.startsWith("mailto:")
-                                        ? undefined
-                                        : "noopener noreferrer"
-                                }
-                                className="text-blue-500 font-medium hover:underline"
-                            >
-                                {link.label}
-                            </a>
+                            <HomeLink link={link} />
                         </li>
                     ))}
                 </ul>

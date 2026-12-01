@@ -481,6 +481,23 @@ export function AdminHomePage() {
                                     className={inputClass}
                                 />
                             </div>
+                            {(link.url.startsWith("mailto:") ||
+                                link.label.trim().toLowerCase() === "email") && (
+                                <div>
+                                    <label className={labelClass}>Hiện khi bấm</label>
+                                    <input
+                                        type="text"
+                                        placeholder="tranthienann228@gmail.com · antt@roomieverselabs.com"
+                                        value={link.detail || ""}
+                                        onChange={(e) => {
+                                            const l = [...data.links];
+                                            l[index] = { ...link, detail: e.target.value };
+                                            setData({ ...data, links: l });
+                                        }}
+                                        className={inputClass}
+                                    />
+                                </div>
+                            )}
                             <div>
                                 <label className={labelClass}>Icon (optional)</label>
                                 <ImageUpload

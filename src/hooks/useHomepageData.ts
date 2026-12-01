@@ -28,6 +28,8 @@ export interface HomepageData {
         label: string;
         url: string;
         iconUrl?: string;
+        /** Shown in place of the label when an email link is clicked. */
+        detail?: string;
     }[];
     experiences?: Experience[];
     experiencesHidden?: boolean;
