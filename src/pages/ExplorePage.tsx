@@ -87,6 +87,16 @@ function resumeFileSlug(url: string) {
     return bare ? resumeSlug(bare) : "";
 }
 
+// An apostrophe in the filename becomes "-s-". Drop those so an older share
+// link still finds the file after the name gains or loses a possessive.
+function resumeSlugKey(slug: string) {
+    return slug.replace(/-s(?=-|$)/g, "");
+}
+
+function sameResumeSlug(a: string, b: string) {
+    return a === b || (!!a && !!b && resumeSlugKey(a) === resumeSlugKey(b));
+}
+
 const previewButtonClass =
     "group inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold text-black border-2 border-black rounded-lg shadow-[1px_1px_0_#000] active:translate-y-px active:translate-x-px active:shadow-none transition-all duration-200 cursor-pointer";
 
@@ -1107,15 +1117,27 @@ export function ExplorePage() {
     let resumeGroup: ResumeGroup | undefined;
     let resumeVersion: ResumeVersion | undefined;
     if (slug) {
+        let fuzzyGroup: ResumeGroup | undefined;
+        let fuzzyVersion: ResumeVersion | undefined;
         for (const group of data.resumes || []) {
-            const file = group.versions?.find(
-                (version) => version.url && resumeFileSlug(version.url) === slug,
-            );
-            if (file) {
-                resumeGroup = group;
-                resumeVersion = file;
-                break;
+            for (const version of group.versions || []) {
+                if (!version.url) continue;
+                const fileSlug = resumeFileSlug(version.url);
+                if (fileSlug === slug) {
+                    resumeGroup = group;
+                    resumeVersion = version;
+                    break;
+                }
+                if (!fuzzyVersion && sameResumeSlug(fileSlug, slug)) {
+                    fuzzyGroup = group;
+                    fuzzyVersion = version;
+                }
             }
+            if (resumeVersion) break;
+        }
+        if (!resumeVersion && fuzzyVersion && fuzzyGroup) {
+            resumeGroup = fuzzyGroup;
+            resumeVersion = fuzzyVersion;
         }
         if (!resumeVersion) {
             resumeGroup = (data.resumes || []).find((group) => resumeSlug(group.name) === slug);
