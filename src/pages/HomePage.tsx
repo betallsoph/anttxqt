@@ -22,7 +22,14 @@ function HomeLink({ link }: { link: HomepageData["links"][number] }) {
         if (shown) {
             return (
                 <span className="text-blue-500 font-medium">
-                    {link.detail?.trim() || emailReveal}
+                    {(link.detail?.trim() || emailReveal)
+                        .split(/\s*·\s*/)
+                        .map((part, index) => (
+                            <span key={index}>
+                                {index > 0 && <span className="mx-2">·</span>}
+                                {part}
+                            </span>
+                        ))}
                 </span>
             );
         }
