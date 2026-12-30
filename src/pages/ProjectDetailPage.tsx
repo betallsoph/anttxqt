@@ -288,8 +288,8 @@ function ProjectGallery({ images, title }: { images: readonly string[]; title: s
                         row.kind === "landscape"
                             ? card
                             : row.images.length === 2
-                              ? "max-w-2xl mx-auto grid grid-cols-2 items-start gap-3 sm:gap-4"
-                              : "max-w-2xl mx-auto flex justify-center"
+                              ? "grid grid-cols-2 items-start gap-3 sm:gap-4"
+                              : "flex justify-center"
                     }
                 >
                     {row.kind === "landscape" ? (
