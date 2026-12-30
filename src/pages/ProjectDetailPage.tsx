@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ExternalLink, Github, Images } from "lucide-react";
-import { LoadingScreen, ImageWithLoader } from "@/components/ui/LoadingScreen";
+import { LoadingScreen, ImageWithLoader, LoadingSpinner } from "@/components/ui/LoadingScreen";
 import { useProjectsData, type CollectionType, formatExternalUrl, sectionLanguageOn } from "@/hooks/useProjectsData";
 import { parseBoldText } from "@/lib/utils";
 
@@ -200,6 +200,123 @@ const statusStyles: Record<string, string> = {
     Concept: "bg-zinc-50 text-purple-500 border-zinc-200",
     Retired: "bg-zinc-50 text-pink-400 border-zinc-200",
 };
+
+type ImageOrientation = "portrait" | "landscape";
+
+// Find out whether each image is taller than it is wide, by loading it once.
+// An image that fails to load counts as landscape, so it keeps the old full-width look.
+function useImageOrientations(urls: readonly string[]) {
+    const key = urls.join("\n");
+    const [result, setResult] = useState<{ key: string; map: Record<string, ImageOrientation> }>({ key: "", map: {} });
+
+    useEffect(() => {
+        let cancelled = false;
+        const list = key ? key.split("\n") : [];
+        const found: Record<string, ImageOrientation> = {};
+        let pending = list.length;
+        if (pending === 0) return;
+        const done = () => {
+            pending -= 1;
+            if (pending === 0 && !cancelled) setResult({ key, map: { ...found } });
+        };
+        list.forEach((url) => {
+            const probe = new Image();
+            probe.onload = () => {
+                found[url] = probe.naturalHeight > probe.naturalWidth ? "portrait" : "landscape";
+                done();
+            };
+            probe.onerror = () => {
+                found[url] = "landscape";
+                done();
+            };
+            probe.src = url;
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [key]);
+
+    if (!key) return {};
+    return result.key === key ? result.map : null;
+}
+
+type GalleryRow =
+    | { kind: "landscape"; images: [number] }
+    | { kind: "portrait"; images: number[] };
+
+// Landscape images stay one per row at full width.
+// Portrait images that sit next to each other go two per row; a lone one is centered.
+function buildGalleryRows(urls: readonly string[], orientations: Record<string, ImageOrientation>): GalleryRow[] {
+    const rows: GalleryRow[] = [];
+    let i = 0;
+    while (i < urls.length) {
+        if (orientations[urls[i]] === "portrait") {
+            const next = i + 1 < urls.length && orientations[urls[i + 1]] === "portrait";
+            rows.push({ kind: "portrait", images: next ? [i, i + 1] : [i] });
+            i += next ? 2 : 1;
+        } else {
+            rows.push({ kind: "landscape", images: [i] });
+            i += 1;
+        }
+    }
+    return rows;
+}
+
+function ProjectGallery({ images, title }: { images: readonly string[]; title: string }) {
+    const orientations = useImageOrientations(images);
+
+    if (!orientations) {
+        return (
+            <div className="border-2 border-black rounded-lg overflow-hidden bg-zinc-50 min-h-[200px] flex items-center justify-center">
+                <LoadingSpinner size={32} />
+            </div>
+        );
+    }
+
+    const rows = buildGalleryRows(images, orientations);
+    const card = "border-2 border-black rounded-lg overflow-hidden bg-white";
+
+    return (
+        <div className="space-y-3 sm:space-y-4">
+            {rows.map((row, rowIndex) => (
+                <motion.div
+                    key={row.images.join("-")}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.05 * rowIndex }}
+                    className={
+                        row.kind === "landscape"
+                            ? card
+                            : row.images.length === 2
+                              ? "max-w-2xl mx-auto grid grid-cols-2 items-start gap-3 sm:gap-4"
+                              : "max-w-2xl mx-auto flex justify-center"
+                    }
+                >
+                    {row.kind === "landscape" ? (
+                        <ImageWithLoader
+                            src={images[row.images[0]]}
+                            alt={`${title} screenshot ${row.images[0] + 1}`}
+                            className="w-full h-auto min-h-[200px]"
+                        />
+                    ) : (
+                        row.images.map((index) => (
+                            <div
+                                key={index}
+                                className={`${card} ${row.images.length === 1 ? "w-[calc((100%-0.75rem)/2)] sm:w-[calc((100%-1rem)/2)]" : ""}`}
+                            >
+                                <ImageWithLoader
+                                    src={images[index]}
+                                    alt={`${title} screenshot ${index + 1}`}
+                                    className="w-full h-auto"
+                                />
+                            </div>
+                        ))
+                    )}
+                </motion.div>
+            ))}
+        </div>
+    );
+}
 
 export function ProjectDetailPage({ type }: { type: CollectionType }) {
     const { id } = useParams<{ id: string }>();
@@ -690,23 +807,7 @@ export function ProjectDetailPage({ type }: { type: CollectionType }) {
                     className="scroll-mt-6 border-t-2 border-black/20 pt-6 sm:pt-8"
                 >
                     <h2 className="text-lg sm:text-xl font-bold mb-3 sm:mb-4">More & More</h2>
-                    <div className="space-y-3 sm:space-y-4">
-                        {galleryImages.map((img, index) => (
-                            <motion.div
-                                key={index}
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.3, delay: 0.05 * index }}
-                                className="border-2 border-black rounded-lg overflow-hidden bg-white"
-                            >
-                                <ImageWithLoader
-                                    src={img}
-                                    alt={`${project.title} screenshot ${index + 1}`}
-                                    className="w-full h-auto min-h-[200px]"
-                                />
-                            </motion.div>
-                        ))}
-                    </div>
+                    <ProjectGallery images={galleryImages} title={project.title} />
                 </motion.section>
             )}
 
