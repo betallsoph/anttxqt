@@ -56,6 +56,30 @@ function HomeLink({ link }: { link: HomepageData["links"][number] }) {
     );
 }
 
+const obsessedReveal =
+    "01001000 01101111 11000011 10100000 01101001 00100000 01010100 01101000 11000110 10110000 11000110 10100001 01101110 01100111";
+
+function ObsessedLink() {
+    const [shown, setShown] = useState(false);
+
+    if (shown) {
+        return (
+            <span className="text-blue-500 font-medium break-words">
+                {obsessedReveal}
+            </span>
+        );
+    }
+    return (
+        <button
+            type="button"
+            onClick={() => setShown(true)}
+            className="cursor-pointer bg-transparent p-0 text-left font-[inherit] text-blue-500 font-medium hover:underline"
+        >
+            Obsessed with ...
+        </button>
+    );
+}
+
 export function HomePage() {
     const { data, loading, error, missing, retry } = useHomepageData();
 
@@ -223,6 +247,9 @@ export function HomePage() {
                             <HomeLink link={link} />
                         </li>
                     ))}
+                    <li>
+                        <ObsessedLink />
+                    </li>
                 </ul>
             </motion.section>
         </div>
